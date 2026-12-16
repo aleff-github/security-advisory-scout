@@ -2,6 +2,17 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "security-advisory-scout-mcp",
   "main": "src/index.ts",
-  "compatibility_date": "2026-10-07"
+  "compatibility_date": "2026-10-07",
+  // Per-client-IP flood protection for the public /mcp endpoint (see src/index.ts).
+  // Kept generous on purpose: hosted clients such as ChatGPT reach the server
+  // from shared egress IPs, so one IP can represent many legitimate users.
+  // namespace_id is an arbitrary integer, unique within the Cloudflare account.
+  "ratelimits": [
+    {
+      "name": "MCP_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 600, "period": 60 }
+    }
+  ]
+  // Optional secret, never committed: `npx wrangler secret put NVD_API_KEY`.
 }
-

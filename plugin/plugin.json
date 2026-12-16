@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "security-advisory-scout",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Evidence-first security advisory triage with NVD, OSV, FIRST EPSS, and CISA KEV.",
   "author": {
     "name": "aleff-github",
@@ -21,11 +21,12 @@
       "interface": {
         "displayName": "Security Advisory Scout",
         "shortDescription": "Evidence-first CVE triage",
-        "longDescription": "Investigate CVE, GHSA, and OSV security advisories using source evidence from NVD and OSV, FIRST EPSS exploitation probability, and CISA KEV known-exploitation information. Discover candidate CVEs, check supported package versions, and compare advisory records between versions. Read-only: no host scanning, incident confirmation, automated patching, GitHub writes, or deployment. Findings include evidence-source limitations and applicability uncertainties.",
+        "longDescription": "Investigate CVE, GHSA, and OSV security advisories using source evidence from NVD and OSV, FIRST EPSS exploitation probability, and CISA KEV known-exploitation information. Discover candidate CVEs, check one or several supported package versions, and compare advisory records between versions. Read-only: no host scanning, incident confirmation, automated patching, GitHub writes, or deployment. Findings include evidence-source limitations and applicability uncertainties.",
         "category": "Security",
         "capabilities": [
           "Triage advisory evidence",
           "Check package versions",
+          "Check several packages",
           "Compare OSV records"
         ],
         "defaultPrompt": [
@@ -70,6 +71,12 @@
               "prompt": "Find NVD advisory candidates for Apache Log4j2 and explain what is still needed to determine whether an installed version is affected.",
               "tools_triggered": "search_advisories",
               "expected_behavior": "Call search_advisories with a keyword query for Apache Log4j2. Return bounded CVE discovery candidates and clearly label keyword matches as non-applicability evidence."
+            },
+            {
+              "description": "Several package versions at once",
+              "prompt": "Check these dependencies for known OSV advisories: npm lodash 4.17.21, PyPI django 3.2.0 and Maven org.apache.logging.log4j:log4j-core 2.14.1.",
+              "tools_triggered": "check_packages",
+              "expected_behavior": "Call check_packages with the three package versions. Report advisory IDs and counts per package, note that no returned advisory does not prove safety, and offer check_package_version for details; do not claim a repository or lockfile audit was performed."
             }
           ],
           "negative": [
@@ -92,11 +99,10 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "Initial public release of Security Advisory Scout: read-only CVE/GHSA/OSV triage, NVD discovery, OSV package-version comparison, EPSS probability and CISA KEV exploitation evidence."
+        "release_notes": "Fixes version comparisons for packages with many advisories, package-name matching for fixed versions, and NVD search ordering. Adds batch package checks, CVSS v3 base scores, CWE IDs, more ecosystems, caching and stricter input validation."
       }
     }
   },
   "repository": "https://github.com/aleff-github/security-advisory-scout",
   "license": "GPL-3.0-only"
 }
-

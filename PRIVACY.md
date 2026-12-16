@@ -25,7 +25,11 @@ These services receive the relevant query parameters or advisory identifiers. Th
 
 ## Storage and infrastructure
 
-The application is designed as a stateless Worker and does not intentionally store tool inputs, conversation histories, or advisory results in an application database. This does **not** mean that no logging or processing occurs: Cloudflare, connected clients, and external API operators may process technical request, security, and operational information under their own applicable policies.
+The application is designed as a stateless Worker and does not intentionally store tool inputs, conversation histories, or advisory results in an application database or persistent storage.
+
+To reduce load on the public data sources, responses from those sources are cached temporarily in the Worker's memory, keyed by the queried identifiers (for example a CVE ID or a package name and version), for at most a few hours (see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)). This cache is not persisted, is not linked to any user, and is discarded when it expires or the Worker instance is recycled.
+
+To protect the service from abuse, the requesting IP address may be used transiently as a key for Cloudflare's rate-limiting feature. The application does not log or store it. This does **not** mean that no logging or processing occurs: Cloudflare, connected clients, and external API operators may process technical request, security, and operational information under their own applicable policies.
 
 We make no unverified promise about infrastructure log retention or deletion schedules. This policy describes the application-level behavior; operational settings should be rechecked if the service configuration changes.
 
@@ -39,4 +43,4 @@ Non-sensitive privacy questions may be raised through the [public repository's G
 
 This policy may change when data processing, hosting, or integrated upstream services change.
 
-_Last updated: October 2026._
+_Last updated: December 2026._

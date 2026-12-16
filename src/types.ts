@@ -6,7 +6,13 @@ export const SUPPORTED_ECOSYSTEMS = [
   "crates.io",
   "RubyGems",
   "NuGet",
-  "Packagist"
+  "Packagist",
+  "Hex",
+  "Pub",
+  "Hackage",
+  "CRAN",
+  "SwiftURL",
+  "GitHub Actions"
 ] as const;
 
 export type SupportedEcosystem = (typeof SUPPORTED_ECOSYSTEMS)[number];
@@ -40,9 +46,19 @@ export interface AdvisoryRecord {
   published: string | null;
   modified: string | null;
   withdrawn: string | null;
+  /** Records OSV lists as related but not equivalent (e.g. GHSA ↔ CVE). */
+  related: string[];
+  /** Upstream records this one is derived from. */
+  upstream: string[];
+  /** Severity label from the source database (e.g. GitHub's "HIGH"). */
+  databaseSeverity: string | null;
+  cweIds: string[];
   severity: Array<{
     type: string | null;
     score: string | null;
+    /** Computed locally from a CVSS v3.x vector; null for other formats. */
+    baseScore: number | null;
+    baseSeverity: string | null;
   }>;
   references: Array<{
     type: string | null;

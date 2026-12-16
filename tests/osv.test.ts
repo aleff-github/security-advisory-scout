@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   fixedVersions,
   normalizeOsvAdvisory,
   queryPackageVersion
 } from "../src/osv";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("OSV normalization", () => {
   it("extracts fixed versions for the selected package", () => {
