@@ -23,6 +23,8 @@ export interface Env {
   NVD_API_KEY?: string;
   /** Optional Workers Rate Limiting binding, keyed by client IP. */
   MCP_RATE_LIMITER?: RateLimiter;
+  /** OpenAI Apps domain-verification token (wrangler secret put OPENAI_APPS_CHALLENGE_TOKEN). */
+  OPENAI_APPS_CHALLENGE_TOKEN?: string;
 }
 
 /** Tool arguments are a few hundred bytes; anything larger is refused before parsing. */
@@ -184,11 +186,11 @@ function createServer() {
 }
 
 /**
- * OpenAI Apps domain verification. The token is public by design: OpenAI
- * fetches it from this path to confirm control of the domain.
+ * OpenAI Apps domain verification: OpenAI fetches the token from this path to
+ * confirm control of the domain. The token is configured per deployment
+ * (OPENAI_APPS_CHALLENGE_TOKEN) rather than committed.
  */
 const OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
-const OPENAI_CHALLENGE_TOKEN = "0RylFhGTxedoqAe6g1OkbUC0Wfm9Nu60NFFXkFdg90I";
 
 /** Browser origins allowed to call /mcp (requests without Origin, e.g. server-side clients, are allowed). */
 const TRUSTED_ORIGINS = new Set(["https://chatgpt.com", "https://chat.openai.com"]);
@@ -255,14 +257,18 @@ function isEmptyConnectionProbe(request: Request): boolean {
   );
 }
 
-function openAiChallengeResponse(request: Request): Response {
+function openAiChallengeResponse(request: Request, env: Env | undefined): Response {
+  const token = env?.OPENAI_APPS_CHALLENGE_TOKEN?.trim();
+  if (!token) {
+    return new Response("Not Found", { status: 404 });
+  }
   if (!hasMatchingHost(request)) {
     return new Response("Forbidden", { status: 403 });
   }
   if (request.method !== "GET") {
     return new Response("Method Not Allowed", { status: 405, headers: { allow: "GET" } });
   }
-  return new Response(OPENAI_CHALLENGE_TOKEN, {
+  return new Response(token, {
     status: 200,
     headers: {
       "content-type": "text/plain; charset=utf-8",
@@ -275,7 +281,7 @@ export default {
   async fetch(request: Request, env?: Env): Promise<Response> {
     const pathname = new URL(request.url).pathname;
     if (pathname === OPENAI_CHALLENGE_PATH) {
-      return openAiChallengeResponse(request);
+      return openAiChallengeResponse(request, env);
     }
     if (pathname !== "/mcp") {
       return new Response("Not Found", { status: 404 });

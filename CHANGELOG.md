@@ -27,7 +27,7 @@
 - Tool results use compact JSON (no pretty-printing); tools declare `title` and `idempotentHint`; the server publishes usage `instructions`.
 - `check_package_version` reports `totalAdvisoryCount` and the remaining IDs when the detailed list is capped.
 
-- Brought into the repository the edge handling that was only deployed so far: OpenAI Apps domain-verification token (`/.well-known/openai-apps-challenge`), `Host`/`Origin` validation for `/mcp` (DNS-rebinding defence, ChatGPT origins only), and the 204 response to ChatGPT's empty connection probe.
+- Brought into the repository the edge handling that was only deployed so far: OpenAI Apps domain-verification endpoint (`/.well-known/openai-apps-challenge`, token from the `OPENAI_APPS_CHALLENGE_TOKEN` secret), `Host`/`Origin` validation for `/mcp` (DNS-rebinding defence, ChatGPT origins only), and the 204 response to ChatGPT's empty connection probe.
 
 **Maintenance**
 

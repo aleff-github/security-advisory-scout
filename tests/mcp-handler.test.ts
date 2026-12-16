@@ -170,18 +170,19 @@ describe("standalone stateless MCP transport", () => {
     expect(allowed.status).toBe(200);
   });
 
-  it("serves the OpenAI domain-verification token over GET only", async () => {
-    const ok = await worker.fetch(
-      new Request("https://scout.example.test/.well-known/openai-apps-challenge")
-    );
-    const post = await worker.fetch(
-      new Request("https://scout.example.test/.well-known/openai-apps-challenge", { method: "POST" })
-    );
+  it("serves the configured OpenAI domain-verification token over GET only", async () => {
+    const url = "https://scout.example.test/.well-known/openai-apps-challenge";
+    const env = { OPENAI_APPS_CHALLENGE_TOKEN: "test-challenge-token" };
+
+    const ok = await worker.fetch(new Request(url), env);
+    const post = await worker.fetch(new Request(url, { method: "POST" }), env);
+    const unconfigured = await worker.fetch(new Request(url));
 
     expect(ok.status).toBe(200);
-    expect(await ok.text()).toBe("0RylFhGTxedoqAe6g1OkbUC0Wfm9Nu60NFFXkFdg90I");
+    expect(await ok.text()).toBe("test-challenge-token");
     expect(ok.headers.get("cache-control")).toBe("no-store");
     expect(post.status).toBe(405);
+    expect(unconfigured.status).toBe(404);
   });
 
   it("answers ChatGPT's empty connection probe with 204", async () => {
