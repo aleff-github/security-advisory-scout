@@ -23,6 +23,8 @@ export interface Env {
   NVD_API_KEY?: string;
   /** Optional Workers Rate Limiting binding, keyed by client IP. */
   MCP_RATE_LIMITER?: RateLimiter;
+  /** OpenAI Apps domain-verification token (wrangler secret put OPENAI_APPS_CHALLENGE_TOKEN). */
+  OPENAI_APPS_CHALLENGE_TOKEN?: string;
 }
 
 /** Tool arguments are a few hundred bytes; anything larger is refused before parsing. */
@@ -183,6 +185,16 @@ function createServer() {
   return server;
 }
 
+/**
+ * OpenAI Apps domain verification: OpenAI fetches the token from this path to
+ * confirm control of the domain. The token is configured per deployment
+ * (OPENAI_APPS_CHALLENGE_TOKEN) rather than committed.
+ */
+const OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
+
+/** Browser origins allowed to call /mcp (requests without Origin, e.g. server-side clients, are allowed). */
+const TRUSTED_ORIGINS = new Set(["https://chatgpt.com", "https://chat.openai.com"]);
+
 // Official MCP SDK stateless Fetch handler: no Agents SDK client/OAuth peers.
 const mcpHandler = createMcpHandler(createServer, {
   maxRequestBodySize: MAX_REQUEST_BODY_BYTES
@@ -215,13 +227,73 @@ async function isRateLimited(request: Request, env: Env | undefined): Promise<bo
   }
 }
 
+/** Host header must name the same host as the request URL (DNS-rebinding defence). */
+function hasMatchingHost(request: Request): boolean {
+  const host = request.headers.get("host");
+  if (!host) return true;
+  try {
+    const requestUrl = new URL(request.url);
+    const hostUrl = new URL(requestUrl.protocol + "//" + host);
+    return requestUrl.hostname === hostUrl.hostname && requestUrl.port === hostUrl.port;
+  } catch {
+    return false;
+  }
+}
+
+/** MCP Streamable HTTP servers must validate Origin to block cross-site browser calls. */
+function hasTrustedOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  return origin === null || TRUSTED_ORIGINS.has(origin);
+}
+
+/** ChatGPT checks reachability with an empty octet-stream POST before speaking MCP. */
+function isEmptyConnectionProbe(request: Request): boolean {
+  return (
+    request.method === "POST" &&
+    request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ===
+      "application/octet-stream" &&
+    request.headers.get("content-length") === "0" &&
+    request.headers.get("accept") === "*/*"
+  );
+}
+
+function openAiChallengeResponse(request: Request, env: Env | undefined): Response {
+  const token = env?.OPENAI_APPS_CHALLENGE_TOKEN?.trim();
+  if (!token) {
+    return new Response("Not Found", { status: 404 });
+  }
+  if (!hasMatchingHost(request)) {
+    return new Response("Forbidden", { status: 403 });
+  }
+  if (request.method !== "GET") {
+    return new Response("Method Not Allowed", { status: 405, headers: { allow: "GET" } });
+  }
+  return new Response(token, {
+    status: 200,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store"
+    }
+  });
+}
+
 export default {
   async fetch(request: Request, env?: Env): Promise<Response> {
-    if (new URL(request.url).pathname !== "/mcp") {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === OPENAI_CHALLENGE_PATH) {
+      return openAiChallengeResponse(request, env);
+    }
+    if (pathname !== "/mcp") {
       return new Response("Not Found", { status: 404 });
+    }
+    if (!hasMatchingHost(request) || !hasTrustedOrigin(request)) {
+      return new Response("Forbidden", { status: 403 });
     }
     if (await isRateLimited(request, env)) {
       return rateLimitedResponse();
+    }
+    if (isEmptyConnectionProbe(request)) {
+      return new Response(null, { status: 204 });
     }
     configureUpstreams(env);
     return mcpHandler.fetch(request);

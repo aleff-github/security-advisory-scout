@@ -69,6 +69,7 @@ npm run dev     # local Worker at http://localhost:8787/mcp
 Deployment runs on Cloudflare Workers (`npm run deploy`). Optional configuration:
 
 - `NVD_API_KEY` secret (`npx wrangler secret put NVD_API_KEY`): raises the NVD rate limit from 5 to 50 requests per 30 seconds. [Request a key](https://nvd.nist.gov/developers/request-an-api-key).
+- `OPENAI_APPS_CHALLENGE_TOKEN` secret: served at `/.well-known/openai-apps-challenge` for OpenAI Apps domain verification (404 when unset).
 - `MCP_RATE_LIMITER` binding (in `wrangler.jsonc`): per-client-IP flood protection (600 requests/min). Hosted clients such as ChatGPT share egress IPs, so keep it generous.
 
 Upstream responses are cached in Worker memory for a bounded time (KEV 3 h, EPSS 6 h, NVD/OSV records 30–60 min); nothing is persisted.
