@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Fixed the published tool input schemas: the control-character check used a Unicode property escape (`\p{Cc}`), which is not portable JSON Schema regex syntax. OpenAI's MCP scanner rejected it ("Use a valid regular expression") and could not read the 0.2.0 tool metadata. The check now uses explicit code-point ranges; a test rejects non-portable patterns.
+
 ## 0.2.0
 
 **Fixes**

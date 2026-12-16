@@ -65,9 +65,15 @@ async function run(task: () => Promise<Record<string, unknown>>) {
   }
 }
 
-/** Text without control characters (newlines, NUL, escape sequences, …). */
+/**
+ * Text without control characters (C0, DEL and C1: newlines, NUL, escape
+ * sequences, …). The pattern is published in the tools' JSON Schema, so it
+ * must stay within the portable regex subset (no `u`-flag syntax such as
+ * \p{…}): client-side validators such as OpenAI's reject it otherwise.
+ */
+const CONTROL_FREE = /^[^\u0000-\u001F\u007F-\u009F]+$/;
 const plainText = (min: number, max: number) =>
-  z.string().trim().min(min).max(max).regex(/^[^\p{Cc}]+$/u, "Control characters are not allowed.");
+  z.string().trim().min(min).max(max).regex(CONTROL_FREE, "Control characters are not allowed.");
 
 const ecosystemSchema = z.enum(SUPPORTED_ECOSYSTEMS);
 const packageNameSchema = plainText(1, 300).describe("Package name as used by the ecosystem's registry.");

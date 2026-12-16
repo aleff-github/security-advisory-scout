@@ -207,4 +207,41 @@ describe("standalone stateless MCP transport", () => {
     expect(chatgpt.status).toBe(200);
     expect(rebound.status).toBe(403);
   });
+
+  it("publishes only portable regex patterns in tool input schemas", async () => {
+    const response = await worker.fetch(mcpRequest({ jsonrpc: "2.0", id: 10, method: "tools/list", params: {} }));
+    const payload = await readJsonRpc(response);
+    const patterns: string[] = [];
+    const collect = (node: unknown): void => {
+      if (Array.isArray(node)) node.forEach(collect);
+      else if (node && typeof node === "object") {
+        for (const [key, value] of Object.entries(node)) {
+          if (key === "pattern" && typeof value === "string") patterns.push(value);
+          else collect(value);
+        }
+      }
+    };
+    collect(payload.result.tools);
+
+    expect(patterns.length).toBeGreaterThan(0);
+    for (const pattern of patterns) {
+      // Unicode property escapes, lookbehind and named groups need ES2018+/u-flag
+      // support that JSON Schema validators (e.g. OpenAI's, Python's re) lack.
+      expect(pattern).not.toMatch(/\\[pPk]|\(\?<|\(\?P/);
+      expect(() => new RegExp(pattern)).not.toThrow();
+    }
+  });
+
+  it("still rejects control characters in text inputs", async () => {
+    const response = await worker.fetch(mcpRequest({
+      jsonrpc: "2.0",
+      id: 11,
+      method: "tools/call",
+      params: { name: "search_advisories", arguments: { query: "log4j\u0000\u001b[31m" } }
+    }));
+    const payload = await readJsonRpc(response);
+
+    expect(JSON.stringify(payload)).toMatch(/Control characters are not allowed|isError/);
+    expect(searchAdvisories).not.toHaveBeenCalledWith(expect.stringContaining("\u0000"), expect.anything());
+  });
 });
