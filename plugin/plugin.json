@@ -36,7 +36,11 @@
         ],
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png",
-        "brandColor": "#0B1930"
+        "brandColor": "#0B1930",
+        "websiteURL": "https://github.com/aleff-github/security-advisory-scout",
+        "supportURL": "https://github.com/aleff-github/security-advisory-scout/issues",
+        "privacyPolicyURL": "https://github.com/aleff-github/security-advisory-scout/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/aleff-github/security-advisory-scout/blob/main/TERMS.md"
       },
       "onboardingSkill": "./skills/advisory-triage/SKILL.md",
       "review": {
