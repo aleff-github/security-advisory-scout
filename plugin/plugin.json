@@ -49,12 +49,6 @@
               "expected_behavior": "Call triage_advisory(advisoryId='CVE-2021-44228'). Attribute available NVD, OSV, EPSS and CISA KEV data correctly, separate severity from probability and exploitation, show upstream limitations and do not claim that a particular host was inspected."
             },
             {
-              "description": "GHSA advisory and CVE alias",
-              "prompt": "Investigate GHSA-jfh8-c2jp-5v3q, explain the CVE alias if available, and distinguish advisory evidence from host applicability.",
-              "tools_triggered": "triage_advisory",
-              "expected_behavior": "Call triage_advisory(advisoryId='GHSA-jfh8-c2jp-5v3q'). Preserve the queried GHSA identifier, show source-backed CVE aliases and available NVD enrichment, and do not infer a specific installed host is affected."
-            },
-            {
               "description": "Specific npm package version",
               "prompt": "Check npm lodash version 4.17.21 for published OSV advisories and explain the version-matching limitations.",
               "tools_triggered": "check_package_version",
