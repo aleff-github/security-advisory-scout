@@ -5,22 +5,7 @@ import {
   extractCveIds,
   normalizeAdvisoryId
 } from "../src/triage";
-import type { AdvisoryRecord } from "../src/types";
-
-function advisory(id: string, aliases: string[] = []): AdvisoryRecord {
-  return {
-    id,
-    aliases,
-    summary: null,
-    details: null,
-    published: null,
-    modified: null,
-    withdrawn: null,
-    severity: [],
-    references: [],
-    affected: []
-  };
-}
+import { advisory } from "./fixtures";
 
 describe("advisory identifier normalization", () => {
   it("canonicalizes CVE identifiers", () => {

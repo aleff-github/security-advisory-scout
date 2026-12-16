@@ -128,31 +128,58 @@ describe("Security Advisory Scout live golden cases (opt-in)", () => {
 
     expect(result.matchingSemantics).toMatch(/queried independently/i);
     expect(result.comparisonBasis).toMatch(/Exact OSV record IDs/i);
-    expect(result.counts.resolved).toBe(result.resolved.length);
-    expect(result.counts.persisting).toBe(result.persisting.length);
-    expect(result.counts.introduced).toBe(result.introduced.length);
-    expect(groups.flat().every((record) => typeof record.id === "string")).toBe(true);
+    expect(result.counts.resolved).toBe(result.resolved.count);
+    expect(result.counts.persisting).toBe(result.persisting.count);
+    expect(result.counts.introduced).toBe(result.introduced.count);
+    expect(groups.flatMap((group) => group.ids).every((id) => typeof id === "string")).toBe(true);
     expect(result.limitation).toMatch(/not a general security guarantee/i);
     console.info("Case D summary:", {
       counts: result.counts,
-      resolved: result.resolved.map((item) => item.id),
-      persisting: result.persisting.map((item) => item.id),
-      introduced: result.introduced.map((item) => item.id),
+      comparisonComplete: result.comparisonComplete,
+      resolved: result.resolved.ids,
+      persisting: result.persisting.ids,
+      introduced: result.introduced.ids,
       evidenceErrors: result.evidenceErrors
     });
   }, liveTimeoutMs);
 
+  liveIt("D2: reads complete ID sets for packages with many advisories", async () => {
+    const result = await comparePackageVersions({
+      ecosystem: "PyPI",
+      name: "tensorflow",
+      currentVersion: "2.4.0",
+      targetVersion: "2.5.0"
+    });
+
+    // Previously both sides were capped at 20 records, inventing resolved/introduced entries.
+    expect(result.comparisonComplete).toBe(true);
+    expect(result.counts.current).toBeGreaterThan(20);
+    expect(result.counts.resolved).toBeGreaterThan(result.counts.introduced);
+    console.info("Case D2 summary:", result.counts);
+  }, liveTimeoutMs);
+
+  liveIt("F: matches fixed versions regardless of package-name case", async () => {
+    const result = await checkPackageVersion({
+      ecosystem: "PyPI",
+      name: "Django",
+      version: "3.2.0",
+      maxAdvisories: 5
+    });
+
+    expect(result.advisories.some((item) => item.fixedVersions.length > 0)).toBe(true);
+  }, liveTimeoutMs);
+
   liveIt("E: returns bounded NVD discovery candidates without CPE applicability data", async () => {
-    const result = await searchAdvisories("Apache Log4j2", 10);
+    const result = await searchAdvisories("Apache Log4j2", { limit: 10 });
 
     expect(result.results.length).toBeLessThanOrEqual(10);
+    expect(result.totalResults).toBeGreaterThanOrEqual(result.results.length);
     expect(result.interpretation).toMatch(/candidates only/i);
     expect(result.results.every((record) => record.cpeMatches.length === 0)).toBe(true);
     console.info("Case E summary:", {
-      count: result.results.length,
+      total: result.totalResults,
       ids: result.results.map((item) => item.id),
-      cpeMatchCounts: result.results.map((item) => item.cpeMatches.length)
+      published: result.results.map((item) => item.published)
     });
   }, liveTimeoutMs);
 });
-

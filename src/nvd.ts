@@ -1,3 +1,6 @@
+import { createCache } from "./cache";
+import { getNvdApiKey } from "./config";
+import { fetchJson } from "./http";
 import type {
   NvdCpeMatch,
   NvdCveRecord,
@@ -5,6 +8,7 @@ import type {
 } from "./types";
 
 interface RawNvdResponse {
+  totalResults?: number;
   vulnerabilities?: Array<{
     cve?: RawNvdCve;
   }>;
@@ -58,10 +62,15 @@ interface NormalizeNvdOptions {
   referenceLimit?: number;
 }
 
+const MAX_DESCRIPTION_LENGTH = 4000;
+
 function englishDescription(cve: RawNvdCve): string | null {
-  return cve.descriptions?.find((entry) => entry.lang === "en")?.value ??
-    cve.descriptions?.[0]?.value ??
-    null;
+  const value = cve.descriptions?.find((entry) => entry.lang === "en")?.value ??
+    cve.descriptions?.[0]?.value;
+  if (typeof value !== "string" || value.length === 0) return null;
+  return value.length <= MAX_DESCRIPTION_LENGTH
+    ? value
+    : value.slice(0, MAX_DESCRIPTION_LENGTH) + "…";
 }
 
 function cvssMetrics(cve: RawNvdCve): NvdCvss[] {
@@ -155,55 +164,108 @@ function normalizeNvdCve(
   };
 }
 
-async function nvdRequest(url: string): Promise<RawNvdResponse> {
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": "security-advisory-scout-mcp"
-    }
+const NVD_BASE = "https://services.nvd.nist.gov/rest/json/cves/2.0";
+const MAX_SEARCH_RESULTS = 20;
+
+const cveCache = createCache<NvdCveRecord | null>(60 * 60 * 1000, 1_000);
+const searchCache = createCache<RawNvdResponse>(30 * 60 * 1000, 200);
+
+export const NVD_SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
+export type NvdSeverity = (typeof NVD_SEVERITIES)[number];
+
+function nvdRequest(query: string): Promise<RawNvdResponse> {
+  const apiKey = getNvdApiKey();
+  return fetchJson<RawNvdResponse>(NVD_BASE + "?" + query, {
+    label: "NVD request",
+    timeoutMs: 10_000,
+    maxBytes: 8 * 1024 * 1024,
+    // NVD rate limits per IP; Cloudflare egress IPs are shared, so retry once.
+    retries: 1,
+    headers: apiKey ? { apiKey } : undefined
   });
-
-  if (!response.ok) {
-    throw new Error("NVD request failed with HTTP " + response.status + ".");
-  }
-
-  return (await response.json()) as RawNvdResponse;
 }
 
 export async function fetchNvdCve(
   cveId: string
 ): Promise<NvdCveRecord | null> {
-  const data = await nvdRequest(
-    "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=" +
-      encodeURIComponent(cveId.toUpperCase())
-  );
-
-  const cve = data.vulnerabilities?.[0]?.cve;
-  return cve ? normalizeNvdCve(cve) : null;
+  const id = cveId.toUpperCase();
+  return cveCache.getOrLoad(id, async () => {
+    const data = await nvdRequest("cveId=" + encodeURIComponent(id));
+    const cve = data.vulnerabilities?.[0]?.cve;
+    return cve ? normalizeNvdCve(cve) : null;
+  });
 }
 
+export interface NvdSearchOptions {
+  limit?: number;
+  /** Exclude CVEs NVD marks as Rejected (default true). */
+  noRejected?: boolean;
+  /** Only CVEs listed in CISA KEV. */
+  hasKev?: boolean;
+  /** Filter on CVSS v3 base severity. */
+  cvssV3Severity?: NvdSeverity;
+}
+
+export interface NvdSearchResult {
+  totalResults: number;
+  results: NvdCveRecord[];
+}
+
+function searchQuery(
+  query: string,
+  options: NvdSearchOptions,
+  resultsPerPage: number,
+  startIndex: number
+): string {
+  const params = [
+    "keywordSearch=" + encodeURIComponent(query),
+    "resultsPerPage=" + resultsPerPage,
+    "startIndex=" + startIndex
+  ];
+  if (options.noRejected !== false) params.push("noRejected");
+  if (options.hasKev) params.push("hasKev");
+  if (options.cvssV3Severity) {
+    params.push("cvssV3Severity=" + options.cvssV3Severity);
+  }
+  return params.join("&");
+}
+
+function cachedSearch(queryString: string): Promise<RawNvdResponse> {
+  return searchCache.getOrLoad(queryString, () => nvdRequest(queryString));
+}
+
+/**
+ * Keyword search returning the most recently published matches first.
+ * NVD orders results by publication date ascending and has no sort
+ * parameter, so when there are more matches than `limit` a second request
+ * reads the last page of the result window.
+ */
 export async function searchNvd(
   query: string,
-  limit = 10
-): Promise<NvdCveRecord[]> {
-  const boundedLimit = Math.min(Math.max(limit, 1), 20);
-  const data = await nvdRequest(
-    "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=" +
-      encodeURIComponent(query) +
-      "&resultsPerPage=" +
-      boundedLimit
-  );
+  options: NvdSearchOptions = {}
+): Promise<NvdSearchResult> {
+  const limit = Math.min(Math.max(Math.trunc(options.limit ?? 10), 1), MAX_SEARCH_RESULTS);
 
-  return (data.vulnerabilities ?? [])
+  let data = await cachedSearch(searchQuery(query, options, limit, 0));
+  const reportedTotal = data.totalResults;
+  const totalResults =
+    typeof reportedTotal === "number" && Number.isFinite(reportedTotal) && reportedTotal >= 0
+      ? Math.trunc(reportedTotal)
+      : (data.vulnerabilities ?? []).length;
+
+  if (totalResults > limit) {
+    data = await cachedSearch(searchQuery(query, options, limit, totalResults - limit));
+  }
+
+  const results = (data.vulnerabilities ?? [])
     .map((item) =>
       item.cve
-        ? normalizeNvdCve(item.cve, {
-            includeCpeMatches: false,
-            referenceLimit: 8
-          })
+        ? normalizeNvdCve(item.cve, { includeCpeMatches: false, referenceLimit: 8 })
         : null
     )
     .filter((item): item is NvdCveRecord => item !== null)
-    .slice(0, boundedLimit);
-}
+    .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""))
+    .slice(0, limit);
 
+  return { totalResults, results };
+}

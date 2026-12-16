@@ -20,8 +20,9 @@ Use this skill when the user wants to investigate a vulnerability/advisory, sear
 2. If the user supplies a CVE, GHSA, or OSV-family advisory identifier, call `triage_advisory`.
 3. If the user supplies specific product/vendor vulnerability search terms, call `search_advisories`. Treat results as candidates, then triage relevant CVEs if appropriate; do not use generic searches as a substitute for host inspection.
 4. If the user asks whether a supplied supported package version has known advisory records, call `check_package_version`.
-5. If the user is considering an upgrade between two supplied supported package versions, call `compare_package_versions`.
-6. Base conclusions on returned evidence. Never infer version applicability from a keyword match alone.
+5. If the user supplies several package versions (for example from a dependency list), call `check_packages` once, then `check_package_version` for the packages that need details.
+6. If the user is considering an upgrade between two supplied supported package versions, call `compare_package_versions`.
+7. Base conclusions on returned evidence. Never infer version applicability from a keyword match alone.
 
 ## Interpretation rules
 
@@ -35,10 +36,13 @@ Use this skill when the user wants to investigate a vulnerability/advisory, sear
 - If an OSV direct lookup has a non-null `withdrawn` timestamp, explicitly identify the record as withdrawn and do not present it as a current advisory without qualification.
 - If NVD reports a rejected or otherwise non-active CVE status, surface that status explicitly.
 - If an advisory lists configuration or environmental prerequisites, state them separately from version evidence.
-- If an upstream source fails, report the missing evidence source instead of converting the failure into a negative result.
-- When NVD keyword search returns a CVE, call it a candidate until stronger applicability evidence is available.
+- If an upstream source fails, report the missing evidence source instead of converting the failure into a negative result. `osvRecordStatus: "unavailable"` means OSV could not be reached, not that the record does not exist.
+- Report items in `evidenceNotes` (lookups skipped because of per-call limits) as unknown evidence, not as absent evidence.
+- `fixedVersions` are package versions; `fixedCommits` are repository commits and must not be presented as release versions.
+- A `baseScore` on an OSV severity entry is computed locally from the CVSS v3.x vector; attribute it as derived from the source vector.
+- When NVD keyword search returns a CVE, call it a candidate until stronger applicability evidence is available. Results are the most recently published matches; mention `totalResults` when more matches exist.
 - When mentioning remediations, distinguish a historical first fix from a currently maintained recommended version; cite upstream vendor evidence and identify subsequent superseding advisories where relevant.
-- For version comparisons, use the exact OSV record IDs returned for each query. Preserve aliases as evidence but do not collapse different records solely because aliases overlap; overlapping identifiers can coexist with different affected ranges.
+- For version comparisons, use the exact OSV record IDs returned for each query. Report each category's `count`; full records are only included for a few IDs (`details`), so do not treat missing details as missing advisories. If `comparisonComplete` is false, state that the comparison is incomplete. Preserve aliases as evidence but do not collapse different records solely because aliases overlap; overlapping identifiers can coexist with different affected ranges.
 
 ## Output format
 

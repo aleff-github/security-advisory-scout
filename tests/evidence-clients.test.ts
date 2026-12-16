@@ -1,31 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fetchEpss } from "../src/epss";
 import { lookupKevEntries } from "../src/kev";
 import { fetchNvdCve, searchNvd } from "../src/nvd";
 import { fetchOsvAdvisory, queryPackageVersion } from "../src/osv";
 import { compareAdvisorySets, extractCveIds } from "../src/triage";
 import type { AdvisoryRecord } from "../src/types";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import { advisory } from "./fixtures";
 
 describe("upstream evidence failure handling", () => {
   it("does not manufacture CVE enrichment identifiers for an advisory without CVE aliases", () => {
-    const advisory: AdvisoryRecord = {
-      id: "GHSA-no-cve",
-      aliases: ["PYSEC-2026-1"],
-      summary: null,
-      details: null,
-      published: null,
-      modified: null,
-      withdrawn: null,
-      severity: [],
-      references: [],
-      affected: []
-    };
-
-    expect(extractCveIds(advisory)).toEqual([]);
+    expect(extractCveIds(advisory("GHSA-no-cve", ["PYSEC-2026-1"]))).toEqual([]);
   });
 
   it("treats an OSV advisory 404 as a missing record", async () => {
@@ -49,7 +33,7 @@ describe("upstream evidence failure handling", () => {
   it("surfaces NVD rate limits instead of returning candidate results", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 429 })));
 
-    await expect(searchNvd("demo", 10)).rejects.toThrow(
+    await expect(searchNvd("demo", { limit: 10 })).rejects.toThrow(
       "NVD request failed with HTTP 429."
     );
   });
@@ -63,16 +47,7 @@ describe("upstream evidence failure handling", () => {
   });
 
   it("keeps different OSV records separate when aliases overlap but ranges differ", () => {
-    const current: AdvisoryRecord = {
-      id: "GHSA-range-a",
-      aliases: ["CVE-2026-10001"],
-      summary: null,
-      details: null,
-      published: null,
-      modified: null,
-      withdrawn: null,
-      severity: [],
-      references: [],
+    const current = advisory("GHSA-range-a", ["CVE-2026-10001"], {
       affected: [{
         ecosystem: "npm",
         name: "demo",
@@ -80,7 +55,7 @@ describe("upstream evidence failure handling", () => {
         versions: [],
         ranges: [{ type: "SEMVER", repo: null, events: [{ introduced: "0", fixed: "1.0.0" }] }]
       }]
-    };
+    });
     const target: AdvisoryRecord = {
       ...current,
       id: "GHSA-range-b",
@@ -133,7 +108,10 @@ describe("upstream evidence failure handling", () => {
       )
     );
 
-    await expect(fetchEpss(["CVE-2026-10000"])).resolves.toEqual({});
+    await expect(fetchEpss(["CVE-2026-10000"])).resolves.toEqual({
+      records: {},
+      omitted: []
+    });
   });
 
   it("surfaces FIRST EPSS server failures", async () => {

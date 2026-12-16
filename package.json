@@ -1,6 +1,6 @@
 {
   "name": "security-advisory-scout",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Read-only evidence-first security advisory triage MCP server.",
@@ -22,19 +22,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.0.0",
-    "zod": "^4.1.12"
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "^4.2.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11",
-    "wrangler": "^4.40.0"
-  },
-  "overrides": {
-    "miniflare": {
-      "sharp": "0.35.5"
-    }
+    "vitest": "^5.1.2",
+    "wrangler": "^4.174.0"
   },
   "license": "GPL-3.0-only"
 }
-
