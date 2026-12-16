@@ -169,4 +169,41 @@ describe("standalone stateless MCP transport", () => {
     expect(blocked.headers.get("retry-after")).toBe("60");
     expect(allowed.status).toBe(200);
   });
+
+  it("serves the OpenAI domain-verification token over GET only", async () => {
+    const ok = await worker.fetch(
+      new Request("https://scout.example.test/.well-known/openai-apps-challenge")
+    );
+    const post = await worker.fetch(
+      new Request("https://scout.example.test/.well-known/openai-apps-challenge", { method: "POST" })
+    );
+
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toBe("0RylFhGTxedoqAe6g1OkbUC0Wfm9Nu60NFFXkFdg90I");
+    expect(ok.headers.get("cache-control")).toBe("no-store");
+    expect(post.status).toBe(405);
+  });
+
+  it("answers ChatGPT's empty connection probe with 204", async () => {
+    const response = await worker.fetch(
+      new Request("https://scout.example.test/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream", "content-length": "0", accept: "*/*" }
+      })
+    );
+
+    expect(response.status).toBe(204);
+  });
+
+  it("rejects untrusted browser origins and mismatched Host headers", async () => {
+    const body = { jsonrpc: "2.0", id: 9, method: "tools/list", params: {} };
+
+    const evilOrigin = await worker.fetch(mcpRequest(body, { origin: "https://evil.example" }));
+    const chatgpt = await worker.fetch(mcpRequest(body, { origin: "https://chatgpt.com" }));
+    const rebound = await worker.fetch(mcpRequest(body, { host: "attacker.example" }));
+
+    expect(evilOrigin.status).toBe(403);
+    expect(chatgpt.status).toBe(200);
+    expect(rebound.status).toBe(403);
+  });
 });
