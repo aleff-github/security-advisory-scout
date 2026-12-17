@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "security-advisory-scout",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Evidence-first security advisory triage with NVD, OSV, FIRST EPSS, and CISA KEV.",
   "author": {
     "name": "aleff-github",
@@ -97,7 +97,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "Fixes version comparisons for packages with many advisories, package-name matching for fixed versions, and NVD search ordering. Adds batch package checks, CVSS v3 base scores, CWE IDs, more ecosystems, caching and stricter input validation."
+        "release_notes": "Fixes version comparisons for packages with many advisories, package-name matching for fixed versions, and NVD search ordering. Adds batch package checks, CVSS v3 base scores, CWE IDs, more ecosystems, caching and stricter input validation. Replaces the corrupted icon image."
       }
     }
   },

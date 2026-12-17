@@ -1,6 +1,6 @@
 {
   "name": "security-advisory-scout",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Read-only evidence-first security advisory triage MCP server.",
